@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private reader preferences and account profile synced for a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "defaultReaderMode": { "type": "string", "enum": ["webtoon", "ltr", "rtl"] },
+        "fitMode": { "type": "string", "enum": ["width", "height", "original"] },
+        "imageQuality": { "type": "string", "enum": ["data", "data-saver"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "theme", "defaultReaderMode", "fitMode", "imageQuality", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "User-defined library category shelf.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 48, "minLength": 1 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "LibraryEntry": {
+      "title": "LibraryEntry",
+      "description": "Saved manga series in the user library with reading summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mangaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "enum": ["mangadex", "local", "xkcd", "archive", "extension"] },
+        "title": { "type": "string", "maxLength": 240, "minLength": 1 },
+        "coverUrl": { "type": "string", "maxLength": 600 },
+        "author": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "maxLength": 40 },
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "maxLength": 2500 },
+        "genres": { "type": "array" },
+        "lastChapterId": { "type": "string", "maxLength": 128 },
+        "lastChapterNumber": { "type": "string", "maxLength": 32 },
+        "lastChapterTitle": { "type": "string", "maxLength": 200 },
+        "lastPage": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "unreadCount": { "type": "number" },
+        "isFavorite": { "type": "boolean" },
+        "addedAt": { "type": "string", "format": "date-time" },
+        "lastReadAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "sourceId",
+        "title",
+        "coverUrl",
+        "author",
+        "status",
+        "categoryId",
+        "description",
+        "genres",
+        "lastChapterId",
+        "lastChapterNumber",
+        "lastChapterTitle",
+        "lastPage",
+        "totalPages",
+        "unreadCount",
+        "isFavorite",
+        "addedAt",
+        "updatedAt"
+      ]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "Per-chapter read status and page position for a manga series.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mangaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chapterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chapterNumber": { "type": "string", "maxLength": 32 },
+        "chapterTitle": { "type": "string", "maxLength": 200 },
+        "page": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "chapterId",
+        "chapterNumber",
+        "chapterTitle",
+        "page",
+        "totalPages",
+        "completed",
+        "readAt",
+        "updatedAt"
+      ]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Chronological reading history record for quick resume.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mangaId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "enum": ["mangadex", "local", "xkcd", "archive", "extension"] },
+        "mangaTitle": { "type": "string", "maxLength": 240, "minLength": 1 },
+        "coverUrl": { "type": "string", "maxLength": 600 },
+        "chapterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chapterNumber": { "type": "string", "maxLength": 32 },
+        "chapterTitle": { "type": "string", "maxLength": 200 },
+        "page": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "readAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "sourceId",
+        "mangaTitle",
+        "coverUrl",
+        "chapterId",
+        "chapterNumber",
+        "chapterTitle",
+        "page",
+        "totalPages",
+        "readAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only reader profile and global reading preferences."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Owner-only custom library categories."
+    },
+    "/users/{userId}/library/{mangaId}": {
+      "schema": { "$ref": "#/entities/LibraryEntry" },
+      "description": "Owner-only saved manga entries."
+    },
+    "/users/{userId}/progress/{chapterKey}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Owner-only per-chapter reading progress."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Owner-only reading history log."
+    }
+  }
+}

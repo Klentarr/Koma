@@ -1,0 +1,269 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasParentProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.theme in ['light', 'dark']
+        && data.defaultReaderMode in ['webtoon', 'ltr', 'rtl']
+        && data.fitMode in ['width', 'height', 'original']
+        && data.imageQuality in ['data', 'data-saver']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 48
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryEntry(data, userId, docMangaId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mangaId == docMangaId
+        && isValidId(data.mangaId)
+        && data.sourceId in ['mangadex', 'local', 'xkcd', 'archive', 'extension']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.coverUrl is string && data.coverUrl.size() <= 600
+        && data.author is string && data.author.size() <= 160
+        && data.status is string && data.status.size() <= 40
+        && isValidId(data.categoryId)
+        && data.description is string && data.description.size() <= 2500
+        && data.genres is list && data.genres.size() <= 20
+        && (data.genres.size() == 0 || data.genres[0] is string)
+        && data.lastChapterId is string && data.lastChapterId.size() <= 128
+        && data.lastChapterNumber is string && data.lastChapterNumber.size() <= 32
+        && data.lastChapterTitle is string && data.lastChapterTitle.size() <= 200
+        && data.lastPage is number && data.lastPage >= 0 && data.lastPage <= 10000
+        && data.totalPages is number && data.totalPages >= 0 && data.totalPages <= 10000
+        && data.unreadCount is number && data.unreadCount >= 0 && data.unreadCount <= 100000
+        && data.isFavorite is bool
+        && data.addedAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('lastReadAt' in data) || data.lastReadAt is timestamp);
+    }
+
+    function isValidChapterProgress(data, userId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.mangaId)
+        && isValidId(data.chapterId)
+        && data.chapterNumber is string && data.chapterNumber.size() <= 32
+        && data.chapterTitle is string && data.chapterTitle.size() <= 200
+        && data.page is number && data.page >= 0 && data.page <= 10000
+        && data.totalPages is number && data.totalPages >= 0 && data.totalPages <= 10000
+        && data.completed is bool
+        && data.readAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.mangaId)
+        && data.sourceId in ['mangadex', 'local', 'xkcd', 'archive', 'extension']
+        && data.mangaTitle is string && data.mangaTitle.size() >= 1 && data.mangaTitle.size() <= 240
+        && data.coverUrl is string && data.coverUrl.size() <= 600
+        && isValidId(data.chapterId)
+        && data.chapterNumber is string && data.chapterNumber.size() <= 32
+        && data.chapterTitle is string && data.chapterTitle.size() <= 200
+        && data.page is number && data.page >= 0 && data.page <= 10000
+        && data.totalPages is number && data.totalPages >= 0 && data.totalPages <= 10000
+        && data.readAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'theme', 'defaultReaderMode', 'fitMode', 'imageQuality', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'theme', 'defaultReaderMode', 'fitMode', 'imageQuality', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'defaultReaderMode', 'fitMode', 'imageQuality', 'displayName', 'updatedAt'])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /categories/{categoryId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && incoming().keys().hasAll(['ownerId', 'name', 'sortOrder', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'sortOrder', 'createdAt', 'updatedAt'])
+          && isValidCategory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentProfile(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId);
+      }
+
+      match /library/{mangaId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mangaId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mangaId)
+          && incoming().keys().hasAll([
+            'ownerId', 'mangaId', 'sourceId', 'title', 'coverUrl', 'author',
+            'status', 'categoryId', 'description', 'genres', 'lastChapterId',
+            'lastChapterNumber', 'lastChapterTitle', 'lastPage', 'totalPages',
+            'unreadCount', 'isFavorite', 'addedAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'mangaId', 'sourceId', 'title', 'coverUrl', 'author',
+            'status', 'categoryId', 'description', 'genres', 'lastChapterId',
+            'lastChapterNumber', 'lastChapterTitle', 'lastPage', 'totalPages',
+            'unreadCount', 'isFavorite', 'addedAt', 'lastReadAt', 'updatedAt'
+          ])
+          && isValidLibraryEntry(incoming(), userId, mangaId)
+          && incoming().addedAt == request.time
+          && incoming().updatedAt == request.time
+          && (!('lastReadAt' in incoming()) || incoming().lastReadAt == request.time)
+          && hasParentProfile(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mangaId)
+          && isValidLibraryEntry(incoming(), userId, mangaId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().mangaId == existing().mangaId
+          && incoming().sourceId == existing().sourceId
+          && incoming().addedAt == existing().addedAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'isFavorite', 'updatedAt'])
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'lastChapterId', 'lastChapterNumber', 'lastChapterTitle',
+                'lastPage', 'totalPages', 'unreadCount', 'lastReadAt', 'updatedAt'
+              ])
+              && incoming().lastReadAt == request.time
+            )
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'coverUrl', 'author', 'status', 'description', 'genres', 'unreadCount', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mangaId);
+      }
+
+      match /progress/{chapterKey} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chapterKey);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterKey)
+          && incoming().keys().hasAll([
+            'ownerId', 'mangaId', 'chapterId', 'chapterNumber', 'chapterTitle',
+            'page', 'totalPages', 'completed', 'readAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'mangaId', 'chapterId', 'chapterNumber', 'chapterTitle',
+            'page', 'totalPages', 'completed', 'readAt', 'updatedAt'
+          ])
+          && isValidChapterProgress(incoming(), userId)
+          && incoming().readAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentProfile(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterKey)
+          && isValidChapterProgress(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().mangaId == existing().mangaId
+          && incoming().chapterId == existing().chapterId
+          && incoming().readAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'chapterNumber', 'chapterTitle', 'page', 'totalPages', 'completed', 'readAt', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chapterKey);
+      }
+
+      match /history/{historyId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(historyId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(historyId)
+          && incoming().keys().hasAll([
+            'ownerId', 'mangaId', 'sourceId', 'mangaTitle', 'coverUrl',
+            'chapterId', 'chapterNumber', 'chapterTitle', 'page', 'totalPages', 'readAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'mangaId', 'sourceId', 'mangaTitle', 'coverUrl',
+            'chapterId', 'chapterNumber', 'chapterTitle', 'page', 'totalPages', 'readAt'
+          ])
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().readAt == request.time
+          && hasParentProfile(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(historyId)
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().mangaId == existing().mangaId
+          && incoming().sourceId == existing().sourceId
+          && incoming().chapterId == existing().chapterId
+          && incoming().readAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mangaTitle', 'coverUrl', 'chapterNumber', 'chapterTitle', 'page', 'totalPages', 'readAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(historyId);
+      }
+    }
+  }
+}

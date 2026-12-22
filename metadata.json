@@ -1,0 +1,6 @@
+{
+  "name": "Koma",
+  "description": "A clean manga and comic reader with cloud-synced library, live catalog browsing, local CBZ archive import, reading history, and customizable reader modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
