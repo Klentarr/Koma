@@ -82,6 +82,8 @@ import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 import { MangaDetailView } from './components/MangaDetailView';
 import { ReaderOverlay } from './components/ReaderOverlay';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { PullToRefresh } from './components/PullToRefresh';
 
 interface ActiveReaderState {
   manga: MangaItem;
@@ -122,9 +124,20 @@ function KomaApp() {
     Map<string, { done: number; total: number; title: string }>
   >(() => new Map());
 
-  const [activeTab, setActiveTab] = useState<NavTab>(
-    initialLocal.library.length > 0 ? 'library' : 'browse'
-  );
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const param = new URLSearchParams(window.location.search).get('tab');
+    if (
+      param === 'library' ||
+      param === 'updates' ||
+      param === 'downloads' ||
+      param === 'history' ||
+      param === 'browse' ||
+      param === 'settings'
+    ) {
+      return param;
+    }
+    return initialLocal.library.length > 0 ? 'library' : 'browse';
+  });
   const [browseTab, setBrowseTab] = useState<BrowseTab>('extensions');
   const [selectedManga, setSelectedManga] = useState<MangaItem | null>(null);
   const [activeReader, setActiveReader] = useState<ActiveReaderState | null>(null);
@@ -216,6 +229,24 @@ function KomaApp() {
   useEffect(() => {
     refreshDownloads();
   }, [refreshDownloads]);
+
+  const handlePullRefresh = useCallback(async () => {
+    const tasks: Array<Promise<unknown>> = [refreshDownloads()];
+    if (user) {
+      tasks.push(
+        fetchUserData(user.uid)
+          .then((remote) => {
+            if (remote.categories.length > 0) setCategories(remote.categories);
+            setLibrary(remote.library);
+            setProgress(remote.progress);
+            setHistory(remote.history);
+          })
+          .catch(() => {})
+      );
+    }
+    window.dispatchEvent(new CustomEvent('koma:refresh'));
+    await Promise.allSettled(tasks);
+  }, [refreshDownloads, user]);
 
   const downloadedKeys = useMemo(
     () => new Set(downloads.map((d) => offlineChapterKey(d.mangaId, d.chapterId))),
@@ -840,9 +871,15 @@ function KomaApp() {
           <button
             type="button"
             onClick={() => navigateTab('library')}
-            className="font-display text-xl font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Koma
+            <img
+              src="/src/assets/images/koma_bear_icon_1797962587066.jpg"
+              alt="Koma icon"
+              referrerPolicy="no-referrer"
+              className="w-7 h-7 rounded-lg object-cover shrink-0 shadow-xs"
+            />
+            <span>Koma</span>
           </button>
           <button
             type="button"
@@ -878,7 +915,8 @@ function KomaApp() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-black/6 dark:border-white/6">
+        <div className="p-3 border-t border-black/6 dark:border-white/6 space-y-2">
+          <PWAInstallButton variant="sidebar" />
           {user ? (
             <div className="px-3 py-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04]">
               <div className="text-xs font-medium text-[#111318] dark:text-white truncate">
@@ -915,12 +953,19 @@ function KomaApp() {
         <button
           type="button"
           onClick={() => navigateTab('library')}
-          className="font-display text-lg font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Koma
+          <img
+            src="/src/assets/images/koma_bear_icon_1797962587066.jpg"
+            alt="Koma icon"
+            referrerPolicy="no-referrer"
+            className="w-6 h-6 rounded-md object-cover shrink-0"
+          />
+          <span>Koma</span>
         </button>
 
         <div className="flex items-center gap-1">
+          <PWAInstallButton variant="compact" />
           <button
             type="button"
             onClick={() => navigateTab('updates')}
@@ -1115,6 +1160,12 @@ function KomaApp() {
           onClose={() => setActiveReader(null)}
         />
       )}
+
+      {/* Pull-to-Refresh for Touch & Android Devices */}
+      <PullToRefresh disabled={Boolean(activeReader)} onRefresh={handlePullRefresh} />
+
+      {/* Subtle Offline Connectivity Indicator */}
+      <OfflineIndicator />
 
       {/* Subtle Toast Notice */}
       {toast && (

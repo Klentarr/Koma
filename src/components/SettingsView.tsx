@@ -15,6 +15,7 @@ import type {
   CategoryRecord,
   UserPreferences,
 } from '../types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
   user: User | null;
@@ -86,6 +87,9 @@ export function SettingsView({
           Sync, reading defaults, library shelves, and backups
         </p>
       </div>
+
+      {/* Android & Mobile App Install */}
+      <PWAInstallButton variant="settings" />
 
       {/* Account & Cloud Sync */}
       <section className="rounded-2xl bg-white dark:bg-[#151820] border border-black/8 dark:border-white/8 p-5 sm:p-6">

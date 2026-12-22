@@ -124,6 +124,14 @@ export function ExtensionSourceView({
     }
   }, [activeUrl, inspectUrl]);
 
+  useEffect(() => {
+    const onRefresh = () => {
+      if (activeUrl) inspectUrl(activeUrl);
+    };
+    window.addEventListener('koma:refresh', onRefresh);
+    return () => window.removeEventListener('koma:refresh', onRefresh);
+  }, [activeUrl, inspectUrl]);
+
   const pushUrl = useCallback((nextUrl: string) => {
     if (!nextUrl || !nextUrl.startsWith('https://')) return;
     setHistoryStack((prev) => {

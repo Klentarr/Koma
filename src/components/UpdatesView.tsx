@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, RefreshCw } from 'lucide-react';
 import type {
   ChapterItem,
@@ -131,6 +131,14 @@ export function UpdatesView({
       setRefreshing(false);
     }
   }, [library, onSetUpdates]);
+
+  useEffect(() => {
+    const onRefresh = () => {
+      checkForUpdates();
+    };
+    window.addEventListener('koma:refresh', onRefresh);
+    return () => window.removeEventListener('koma:refresh', onRefresh);
+  }, [checkForUpdates]);
 
   const grouped = useMemo(() => {
     const order = ['Today', 'Yesterday', 'This week', 'Earlier'];

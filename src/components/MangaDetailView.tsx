@@ -166,6 +166,15 @@ export function MangaDetailView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manga.id, manga.sourceId, language]);
 
+  useEffect(() => {
+    const onRefresh = () => {
+      loadChapters(language, false, 0);
+    };
+    window.addEventListener('koma:refresh', onRefresh);
+    return () => window.removeEventListener('koma:refresh', onRefresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manga.id, manga.sourceId, language]);
+
   const chaptersAsc = useMemo(() => {
     return [...chapters].sort(compareChaptersAsc);
   }, [chapters]);

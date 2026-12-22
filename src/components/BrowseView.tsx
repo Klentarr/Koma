@@ -176,6 +176,21 @@ export function BrowseView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, openedExtension, archiveActiveQuery]);
 
+  useEffect(() => {
+    const onRefresh = () => {
+      if (openedExtension) return;
+      if (tab === 'mangadex') {
+        runSearch(0, false);
+      } else if (tab === 'archive') {
+        runArchiveSearch(archiveActiveQuery, 1, false);
+      } else if (tab === 'local') {
+        setLocalSeries(getAllLocalSeries());
+      }
+    };
+    window.addEventListener('koma:refresh', onRefresh);
+    return () => window.removeEventListener('koma:refresh', onRefresh);
+  }, [tab, openedExtension, runSearch, runArchiveSearch, archiveActiveQuery]);
+
   const handleOpenExtension = (ext: ExtensionItem) => {
     const native = resolveNativeSourceId(ext);
     if (native === 'mangadex') {
